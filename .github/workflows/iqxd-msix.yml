@@ -1,0 +1,27 @@
+name: iqxd-msix
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and pack
+        shell: pwsh
+        run: |
+          cd iqxd-hello
+          gcc hello.c -o hello.exe
+          New-Item -ItemType Directory -Force pkg\Assets | Out-Null
+          Copy-Item hello.exe, main.iQxD, AppxManifest.xml pkg\
+          Add-Type -AssemblyName System.Drawing
+          foreach ($a in @(@('StoreLogo',50),@('Square44x44Logo',44),@('Square150x150Logo',150))) {
+            $b = New-Object System.Drawing.Bitmap $a[1],$a[1]
+            $g = [System.Drawing.Graphics]::FromImage($b)
+            $g.Clear([System.Drawing.Color]::FromArgb(11,18,32))
+            $b.Save("pkg\Assets\$($a[0]).png"); $g.Dispose(); $b.Dispose()
+          }
+          $mk = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          & $mk pack /d pkg /p iqxd.msix /o
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iqxd-msix
+          path: iqxd-hello/iqxd.msix
