@@ -17,7 +17,7 @@ jobs:
             $b = New-Object System.Drawing.Bitmap $a[1],$a[1]
             $g = [System.Drawing.Graphics]::FromImage($b)
             $g.Clear([System.Drawing.Color]::FromArgb(11,18,32))
-            $b.Save("pkg\Assets\$($a[0]).png"); $g.Dispose(); $b.Dispose()
+            $b.Save("$PWD\pkg\Assets\$($a[0]).png"); $g.Dispose(); $b.Dispose()
           }
           $mk = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
           & $mk pack /d pkg /p iqxd.msix /o
