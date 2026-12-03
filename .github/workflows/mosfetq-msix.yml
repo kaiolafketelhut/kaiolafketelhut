@@ -1,0 +1,52 @@
+name: mosfetq-msix
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x64, x86]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+      - name: Build and pack
+        shell: pwsh
+        run: |
+          cd mosfetq-game
+          cl /nologo /O2 game.c /Fe:game.exe
+          New-Item -ItemType Directory -Force pkg\Assets | Out-Null
+          Copy-Item game.exe pkg\
+          (Get-Content AppxManifest.xml) -replace 'ProcessorArchitecture="x64"','ProcessorArchitecture="${{ matrix.arch }}"' | Set-Content pkg\AppxManifest.xml
+          Add-Type -AssemblyName System.Drawing
+          foreach ($a in @(@('StoreLogo',50),@('Square44x44Logo',44),@('Square150x150Logo',150))) {
+            $b = New-Object System.Drawing.Bitmap $a[1],$a[1]
+            $g = [System.Drawing.Graphics]::FromImage($b)
+            $g.Clear([System.Drawing.Color]::FromArgb(11,18,32))
+            $b.Save("$PWD\pkg\Assets\$($a[0]).png"); $g.Dispose(); $b.Dispose()
+          }
+          $mk = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          & $mk pack /d pkg /p mosfetq_${{ matrix.arch }}.msix /o
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mq-${{ matrix.arch }}
+          path: mosfetq-game/mosfetq_${{ matrix.arch }}.msix
+  bundle:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mq-*
+          merge-multiple: true
+          path: in
+      - name: Bundle
+        shell: pwsh
+        run: |
+          $mk = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          & $mk bundle /d in /p mosfetq.msixbundle /o
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mosfetq-msixbundle
+          path: mosfetq.msixbundle
