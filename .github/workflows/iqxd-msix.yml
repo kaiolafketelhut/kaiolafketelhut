@@ -3,15 +3,22 @@ on: [workflow_dispatch]
 jobs:
   build:
     runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x64, x86]
     steps:
       - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
       - name: Build and pack
         shell: pwsh
         run: |
           cd iqxd-hello
-          gcc hello.c -o hello.exe
+          cl /nologo /O2 hello.c /Fe:hello.exe
           New-Item -ItemType Directory -Force pkg\Assets | Out-Null
-          Copy-Item hello.exe, main.iQxD, AppxManifest.xml pkg\
+          Copy-Item hello.exe, main.iQxD pkg\
+          (Get-Content AppxManifest.xml) -replace 'ProcessorArchitecture="x64"','ProcessorArchitecture="${{ matrix.arch }}"' -replace 'Version="1.0.0.0"','Version="1.0.1.0"' | Set-Content pkg\AppxManifest.xml
           Add-Type -AssemblyName System.Drawing
           foreach ($a in @(@('StoreLogo',50),@('Square44x44Logo',44),@('Square150x150Logo',150))) {
             $b = New-Object System.Drawing.Bitmap $a[1],$a[1]
@@ -20,8 +27,26 @@ jobs:
             $b.Save("$PWD\pkg\Assets\$($a[0]).png"); $g.Dispose(); $b.Dispose()
           }
           $mk = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
-          & $mk pack /d pkg /p iqxd.msix /o
+          & $mk pack /d pkg /p iqxd_${{ matrix.arch }}.msix /o
       - uses: actions/upload-artifact@v4
         with:
-          name: iqxd-msix
-          path: iqxd-hello/iqxd.msix
+          name: msix-${{ matrix.arch }}
+          path: iqxd-hello/iqxd_${{ matrix.arch }}.msix
+  bundle:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: msix-*
+          merge-multiple: true
+          path: in
+      - name: Bundle
+        shell: pwsh
+        run: |
+          $mk = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          & $mk bundle /d in /p iqxd.msixbundle /o
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iqxd-msixbundle
+          path: iqxd.msixbundle
