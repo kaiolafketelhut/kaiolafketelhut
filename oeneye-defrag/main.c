@@ -94,7 +94,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l){
     for(i=0;i<5;i++) DeleteObject(br[i]);
     oldf = SelectObject(md,GetStockObject(DEFAULT_GUI_FONT));
     SetBkMode(md,TRANSPARENT); SetTextColor(md,RGB(226,232,240));
-    lstrcpyA(line,"OENEYEdefrag 2.0.0.1 - cluster map (simulation, no disk access)");
+    lstrcpyA(line,"OENEYEdefrag 2.0.1.0 - cluster map (simulation, no disk access)");
     TextOutA(md,390,28,line,lstrlenA(line));
     TextOutA(md,20,70+ROWS*CELL+10,status,lstrlenA(status));
     lstrcpyA(line,"Blue = used   Orange = fragmented   Green = moved   Dark = free");

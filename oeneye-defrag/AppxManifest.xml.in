@@ -3,7 +3,7 @@
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap rescap">
-  <Identity Name="KaiOlafKetelhut.OENEYEdefrag" Publisher="CN=88544420-228E-4D31-8839-1D4CADF99C43" Version="2.0.0.1" ProcessorArchitecture="@ARCH@" />
+  <Identity Name="KaiOlafKetelhut.OENEYEdefrag" Publisher="CN=88544420-228E-4D31-8839-1D4CADF99C43" Version="2.0.1.0" ProcessorArchitecture="@ARCH@" />
   <Properties>
     <DisplayName>OENEYEdefrag</DisplayName>
     <PublisherDisplayName>Kai Olaf Ketelhut</PublisherDisplayName>
