@@ -1,0 +1,63 @@
+name: oeneye-defrag-2.0.0.1
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'oeneye-defrag/**'
+      - '.github/workflows/oeneye-defrag-2001.yml'
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x64, x86]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+      - name: Compile native GUI exe
+        shell: cmd
+        run: |
+          mkdir build pkg pkg\Assets
+          cl /nologo /O2 /MT /W3 oeneye-defrag\main.c /Fo:build\ /Fe:pkg\OeneyeDefragManager.exe /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib
+      - name: Assets and manifest
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          function Make($name,$w,$h){
+            $b = New-Object System.Drawing.Bitmap $w,$h
+            $g = [System.Drawing.Graphics]::FromImage($b)
+            $g.Clear([System.Drawing.Color]::FromArgb(15,23,42))
+            $s = [Math]::Min($w,$h)
+            $f = New-Object System.Drawing.Font('Segoe UI',[single]($s*0.5),[System.Drawing.FontStyle]::Bold,[System.Drawing.GraphicsUnit]::Pixel)
+            $sf = New-Object System.Drawing.StringFormat
+            $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+            $g.DrawString('O',$f,[System.Drawing.Brushes]::Cyan,(New-Object System.Drawing.RectangleF 0,0,$w,$h),$sf)
+            $b.Save("$PWD\pkg\Assets\$name.png",[System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $b.Dispose()
+          }
+          Make 'StoreLogo' 50 50
+          Make 'Square44x44Logo' 44 44
+          Make 'Square150x150Logo' 150 150
+          Make 'Wide310x150Logo' 310 150
+          (Get-Content oeneye-defrag/AppxManifest.xml.in -Raw).Replace('@ARCH@','${{ matrix.arch }}') | Set-Content pkg/AppxManifest.xml -Encoding utf8
+      - name: Smoke test (must stay open, no cmd window)
+        shell: pwsh
+        run: |
+          $p = Start-Process pkg\OeneyeDefragManager.exe -PassThru
+          Start-Sleep 5
+          if ($p.HasExited) { throw "App exited early with code $($p.ExitCode)" }
+          $p.Refresh()
+          Write-Host "Window title: $($p.MainWindowTitle)"
+          Stop-Process $p -Force
+      - name: Pack MSIX
+        shell: pwsh
+        run: |
+          $mk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          & $mk.FullName pack /d pkg /p "oeneye_defrag_${{ matrix.arch }}.msix" /o
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oeneye_defrag_${{ matrix.arch }}_2.0.0.1
+          path: oeneye_defrag_${{ matrix.arch }}.msix
